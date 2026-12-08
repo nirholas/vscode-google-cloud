@@ -1,22 +1,29 @@
 # vscode-google-cloud
 
-> Run unlimited VS Code instances in your browser using Google Cloud. One script, full dev environment, no Codespaces limits.
+> A single shell script, gcp-vscode.sh, that creates and manages browser-based VS Code (code-server) VMs on Google Compute Engine: create, list, url, password, ssh, stop, start, resize, delete, with a --dry-run mode that prints the gcloud commands without running them.
 
-vscode-google-cloud is an open-source repository by nirholas, part of the three.ws ecosystem.
+vscode-google-cloud is an open-source repository by nirholas, part of the three.ws ecosystem. It requires bash and the gcloud CLI; the tests and the dry-run example need neither a Google Cloud account nor gcloud.
 
 ## Docs
 
 - [README](https://github.com/nirholas/vscode-google-cloud/blob/HEAD/README.md): install, usage and reference
-- [Why?](https://github.com/nirholas/vscode-google-cloud/blob/HEAD/README.md#why)
-- [Quick Start](https://github.com/nirholas/vscode-google-cloud/blob/HEAD/README.md#quick-start)
-- [What You Get](https://github.com/nirholas/vscode-google-cloud/blob/HEAD/README.md#what-you-get)
-- [Commands](https://github.com/nirholas/vscode-google-cloud/blob/HEAD/README.md#commands)
-- [Configuration](https://github.com/nirholas/vscode-google-cloud/blob/HEAD/README.md#configuration)
+- [Quick Start](https://github.com/nirholas/vscode-google-cloud/blob/HEAD/README.md#quick-start): create a VM and open VS Code in about three minutes
+- [Commands](https://github.com/nirholas/vscode-google-cloud/blob/HEAD/README.md#commands): every subcommand and its arguments
+- [Configuration](https://github.com/nirholas/vscode-google-cloud/blob/HEAD/README.md#configuration): GCP_PROJECT_ID, GCP_ZONE, GCP_MACHINE_TYPE, GCP_DISK_SIZE, GCP_ALLOWED_CIDR, GCP_NODE_MAJOR, GCP_DRY_RUN
 - [Machine Types & Pricing](https://github.com/nirholas/vscode-google-cloud/blob/HEAD/README.md#machine-types-pricing)
-- [Zones](https://github.com/nirholas/vscode-google-cloud/blob/HEAD/README.md#zones)
-- [Examples](https://github.com/nirholas/vscode-google-cloud/blob/HEAD/README.md#examples)
+- [Try it without a Google Cloud account](https://github.com/nirholas/vscode-google-cloud/blob/HEAD/README.md#try-it-without-a-google-cloud-account): --dry-run
+- [Troubleshooting](https://github.com/nirholas/vscode-google-cloud/blob/HEAD/README.md#troubleshooting)
 - [AGENTS.md](https://github.com/nirholas/vscode-google-cloud/blob/HEAD/AGENTS.md): guidance for coding agents
 - [Full text for LLMs](https://github.com/nirholas/vscode-google-cloud/blob/HEAD/llms-full.txt): the README inlined
+
+## Examples
+
+- [dry-run-tour.sh](https://github.com/nirholas/vscode-google-cloud/blob/HEAD/examples/dry-run-tour.sh): the whole VM lifecycle in dry-run mode, no cloud account needed
+- [Claude Code skill](https://github.com/nirholas/vscode-google-cloud/blob/HEAD/plugins/gcp-code-server/skills/gcp-code-server/SKILL.md): lets an agent manage the VMs
+
+## Tests
+
+- [gcp-vscode.test.sh](https://github.com/nirholas/vscode-google-cloud/blob/HEAD/tests/gcp-vscode.test.sh): runs the real script against a recording gcloud stub (`make test`)
 
 ## Project
 
