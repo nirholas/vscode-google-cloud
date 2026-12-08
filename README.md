@@ -5,9 +5,9 @@
 <!-- /three.ws:badges -->
 
 
-**Run unlimited VS Code instances in your browser using Google Cloud.**
+**Run as many browser-based VS Code instances as you want on Google Cloud, from one shell script.**
 
-GitHub Codespaces limits you to 2 concurrent instances. With Google Cloud, you can run as many as you want — each one a full VS Code environment with its own terminal, filesystem, Docker, and dev tools.
+`gcp-vscode.sh` wraps `gcloud compute` to create [code-server](https://github.com/coder/code-server) VMs on Compute Engine. Each one is a full VS Code environment with its own terminal, filesystem, Docker and dev tools, limited only by your Google Cloud quota and budget, not by a Codespaces plan.
 
 ![VS Code in Browser](https://raw.githubusercontent.com/coder/code-server/main/docs/assets/screenshot.png)
 
@@ -15,13 +15,14 @@ GitHub Codespaces limits you to 2 concurrent instances. With Google Cloud, you c
 
 | | GitHub Codespaces | GCP VS Code |
 |---|---|---|
-| **Max instances** | 2 (free) / 4 (pro) | **Unlimited** |
-| **Max CPU** | 4 cores | **Up to 96 cores** |
-| **Max RAM** | 16 GB | **Up to 384 GB** |
-| **Storage** | 32 GB | **Up to 64 TB** |
-| **Cost** | $0.18/hr (4-core) | **$0.13/hr (4-core)** |
-| **Customization** | Limited | **Full root access** |
-| **Docker** | Limited | **Full Docker support** |
+| **Machine sizes** | 2 to 32 cores | **Any Compute Engine machine type, up to 96 vCPU on `n2-standard-96`** |
+| **Max RAM** | 128 GB | **Up to 384 GB on `n2-standard-96`** |
+| **Storage** | Up to 128 GB | **Persistent disks up to 64 TB each** |
+| **Compute price** | $0.18/hr (2-core), $0.36/hr (4-core) | **About $0.13/hr (4-vCPU `e2-standard-4`)** |
+| **Customization** | Container with limited host access | **Full root access to the VM** |
+| **Docker** | Inside the dev container | **Full Docker on the host** |
+
+Codespaces figures are from the [GitHub Codespaces docs](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces) and Compute Engine prices are us-central1 list prices at the time of writing. Check both before you budget.
 
 ## Quick Start
 
@@ -36,7 +37,7 @@ chmod +x gcp-vscode.sh
 # One-time setup (installs gcloud CLI, authenticates you)
 ./gcp-vscode.sh setup
 
-# Set your project ID
+# Set your project ID (optional: the script falls back to `gcloud config get-value project`)
 export GCP_PROJECT_ID=your-project-id
 
 # Create your first VS Code instance
@@ -49,12 +50,14 @@ export GCP_PROJECT_ID=your-project-id
 # Open the URL in your browser, enter the password — done!
 ```
 
+No Google Cloud account yet? [Preview every command without one](#try-it-without-a-google-cloud-account).
+
 ## What You Get
 
 Each VM comes pre-installed with:
 
 - **VS Code** in your browser (via [code-server](https://github.com/coder/code-server))
-- **Node.js 20** + npm
+- **Node.js 24** + npm (set `GCP_NODE_MAJOR` for another release line)
 - **Bun** runtime
 - **Docker** + Docker Compose
 - **Python 3** + pip
@@ -74,7 +77,9 @@ Each VM comes pre-installed with:
 | `./gcp-vscode.sh stop [name] [zone]` | Stop a VM (saves money) |
 | `./gcp-vscode.sh start [name] [zone]` | Start a stopped VM |
 | `./gcp-vscode.sh resize [name] [type] [zone]` | Resize VM (e.g., `e2-standard-8`) |
-| `./gcp-vscode.sh delete [name] [zone]` | Delete a VM permanently |
+| `./gcp-vscode.sh delete [name] [zone]` | Delete a VM permanently (asks for confirmation) |
+| `./gcp-vscode.sh startup-script` | Print the script each VM runs on first boot, so you can read it before you create anything |
+| `./gcp-vscode.sh --dry-run <command>` | Print the `gcloud` commands instead of running them |
 
 **Defaults:** name=`vscode-dev-1`, zone=`us-central1-a`, machine=`e2-standard-4`
 
@@ -83,10 +88,19 @@ Each VM comes pre-installed with:
 Configure via environment variables (add to `~/.bashrc` for persistence):
 
 ```bash
-export GCP_PROJECT_ID=your-project-id      # Required
+export GCP_PROJECT_ID=your-project-id      # Defaults to your gcloud config project
 export GCP_ZONE=us-central1-a              # Default zone
 export GCP_MACHINE_TYPE=e2-standard-4      # VM size
-export GCP_DISK_SIZE=50                    # Disk in GB
+export GCP_DISK_SIZE=50                    # Boot disk in GB (pd-ssd)
+export GCP_ALLOWED_CIDR=203.0.113.4/32     # Who may reach port 8080 (default 0.0.0.0/0)
+export GCP_NODE_MAJOR=24                   # Node.js release line on the VM
+export GCP_DRY_RUN=1                       # Same as --dry-run
+```
+
+`GCP_ALLOWED_CIDR` only applies when the `allow-code-server` firewall rule is created. To change an existing rule:
+
+```bash
+gcloud compute firewall-rules update allow-code-server --source-ranges=203.0.113.4/32
 ```
 
 ## Machine Types & Pricing
@@ -100,7 +114,7 @@ export GCP_DISK_SIZE=50                    # Disk in GB
 | `n2-standard-4` | 4 | 16 GB | $0.19 | $4.68 | $140 |
 | `n2-standard-8` | 8 | 32 GB | $0.39 | $9.36 | $281 |
 
-> **Tip:** Stop VMs when not using them. Stopped VMs only cost ~$0.17/day for disk storage.
+> **Tip:** Stop VMs when not using them. A stopped VM stops billing for compute but keeps billing for its disk: roughly $0.28/day for the default 50 GB pd-ssd boot disk (pd-ssd is about $0.17 per GB-month).
 
 To change the size of an existing VM:
 ```bash
@@ -158,6 +172,22 @@ Full list: `gcloud compute zones list`
 ./gcp-vscode.sh stop backend-api
 ```
 
+### Preview a whole session with no cloud account
+
+`examples/dry-run-tour.sh` walks through create, list, url, password, resize, stop, start and delete in dry-run mode, so you can read exactly which `gcloud` commands each step runs:
+
+```bash
+./examples/dry-run-tour.sh
+```
+
+See [Try it without a Google Cloud account](#try-it-without-a-google-cloud-account).
+
+### Lock the VM down to your own IP
+```bash
+curl -s https://api.ipify.org   # prints your public IP
+GCP_ALLOWED_CIDR=203.0.113.4/32 ./gcp-vscode.sh create private-dev
+```
+
 ### Clone repos into your VM
 Once in VS Code (browser), open the terminal and:
 ```bash
@@ -166,16 +196,31 @@ cd your-repo
 npm install  # or bun install, pip install, etc.
 ```
 
+## Try it without a Google Cloud account
+
+`--dry-run` (or `GCP_DRY_RUN=1`) prints every `gcloud` command the script would run and runs none of them. It needs no gcloud install, no login and no billing. It does need a project ID in `GCP_PROJECT_ID`, which can be any string:
+
+```bash
+export GCP_PROJECT_ID=demo-project
+./gcp-vscode.sh --dry-run create my-vscode-1 europe-west2-a
+./gcp-vscode.sh --dry-run resize my-vscode-1 e2-standard-8 europe-west2-a
+./gcp-vscode.sh startup-script          # what each VM runs on first boot
+./examples/dry-run-tour.sh              # the whole lifecycle, step by step
+```
+
+The VM name is validated before anything else happens, so a name Compute Engine would reject (uppercase letters, underscores, more than 63 characters) fails immediately with an explanation.
+
 ## Advanced
 
 ### Add HTTPS with a custom domain
 
-SSH into the VM and set up Caddy:
+SSH into the VM, become root and set up Caddy:
 ```bash
 ./gcp-vscode.sh ssh my-vscode-1
+sudo -i
 ```
 
-Then on the VM:
+Then, as root on the VM:
 ```bash
 apt-get install -y debian-keyring debian-archive-keyring apt-transport-https
 curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
@@ -212,15 +257,15 @@ gcloud compute instances add-access-config my-vscode-1 --zone=us-central1-a --ad
 ### Change the password
 ```bash
 ./gcp-vscode.sh ssh my-vscode-1
-nano ~/.config/code-server/config.yaml   # edit the password field
-systemctl restart code-server@root
+sudo nano /root/.config/code-server/config.yaml   # edit the password field
+sudo systemctl restart code-server@root
 ```
+`./gcp-vscode.sh password` reads the original password from `/root/.code-server-credentials`, so it will not show a password you changed here.
 
 ### Install additional VS Code extensions
-Through the browser UI, or via SSH:
+Through the browser UI, or via SSH (code-server runs as root, so install as root):
 ```bash
-code-server --install-extension github.copilot
-code-server --install-extension ms-azuretools.vscode-docker
+sudo code-server --install-extension ms-azuretools.vscode-docker
 ```
 
 ## Prerequisites
@@ -232,10 +277,12 @@ code-server --install-extension ms-azuretools.vscode-docker
 ## How It Works
 
 1. The script creates a Google Compute Engine VM with Ubuntu 24.04
-2. A startup script automatically installs code-server, Node.js, Bun, Docker, and dev tools
-3. A firewall rule opens port 8080 for browser access
-4. code-server runs on port 8080 with password authentication
+2. A startup script installs code-server, Node.js, Bun, Docker and dev tools on first boot. It leaves a marker file, so later boots (after `stop` and `start`) do not reinstall anything or rotate the password
+3. A firewall rule opens port 8080 to `GCP_ALLOWED_CIDR` (default: everywhere)
+4. code-server runs on port 8080 with a random 20-character password, stored root-only
 5. You access VS Code at `http://VM_IP:8080`
+
+code-server is served over plain HTTP. Restrict `GCP_ALLOWED_CIDR` to your own address, or put HTTPS in front of it (see [Add HTTPS with a custom domain](#add-https-with-a-custom-domain)), before you open anything sensitive.
 
 ## Troubleshooting
 
@@ -246,13 +293,22 @@ Your project's default service account was deleted. The script uses `--no-servic
 Wait 2-3 minutes after creation for code-server to install. Check VM status with `./gcp-vscode.sh list`.
 
 **Forgot the password**  
-Run `./gcp-vscode.sh password my-vscode-1`
+Run `./gcp-vscode.sh password my-vscode-1`. It SSHes in and reads the root-only credentials file with `sudo`, so your account needs permission to SSH to the VM and use `sudo` (the default for project owners and editors).
 
 **IP changed after restart**  
 Ephemeral IPs change on stop/start. Run `./gcp-vscode.sh url my-vscode-1` for the new IP, or set up a static IP.
 
 **Quota limit reached**  
 Request a quota increase at [console.cloud.google.com/iam-admin/quotas](https://console.cloud.google.com/iam-admin/quotas).
+
+## Development
+
+Tests run the real script against a recording `gcloud` stub, so they need no Google Cloud account and never touch a project:
+
+```bash
+./tests/gcp-vscode.test.sh   # or: make test
+make lint                    # shellcheck, if installed
+```
 
 ## License
 

@@ -14,7 +14,8 @@ Thanks for helping. Small, focused changes land fastest.
 ```bash
 git clone https://github.com/nirholas/vscode-google-cloud.git
 cd vscode-google-cloud
-# follow the setup steps in README.md
+./tests/gcp-vscode.test.sh   # runs against a gcloud stub, no cloud account needed
+make lint                    # shellcheck, if installed
 ```
 
 ## Pull requests
