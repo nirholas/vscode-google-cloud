@@ -164,6 +164,15 @@ OUT=$(env -i HOME="$WORK/home" PATH="$WORK/bin:/usr/bin:/bin" STUB_LOG="$LOG" ba
 expect_rc 0 "examples/dry-run-tour.sh runs end to end"
 expect_out "gcloud compute instances set-machine-type my-vscode-1" "tour covers resize"
 expect_out "--source-ranges=203.0.113.4/32" "tour restricts the firewall rule"
+# The tour pipes the startup script into `head`. Under pipefail that used to
+# exit 141 (SIGPIPE) whenever head closed the pipe before the writer finished,
+# which happened on roughly one run in ten, so repeat it.
+TOUR_FAILS=0
+for _ in $(seq 1 40); do
+  env -i HOME="$WORK/home" PATH="$WORK/bin:/usr/bin:/bin" STUB_LOG="$LOG" bash "$ROOT/examples/dry-run-tour.sh" > /dev/null 2>&1 || TOUR_FAILS=$((TOUR_FAILS + 1))
+done
+OUT="tour failed $TOUR_FAILS of 40 runs"; RC=$TOUR_FAILS
+expect_rc 0 "examples/dry-run-tour.sh never dies of SIGPIPE across 40 runs"
 run_gcp "$P" -- --dry-run create demo-vm us-east1-b
 expect_rc 0 "dry-run create succeeds"
 expect_no_calls "dry-run never calls gcloud"

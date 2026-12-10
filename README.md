@@ -1,13 +1,17 @@
-# ☁️ GCP VS Code
+# GCP VS Code
 
-<!-- three.ws:badges -->
-[![GitHub stars](https://img.shields.io/github/stars/nirholas/vscode-google-cloud?style=flat&logo=github)](https://github.com/nirholas/vscode-google-cloud/stargazers) [![Last commit](https://img.shields.io/github/last-commit/nirholas/vscode-google-cloud?style=flat)](https://github.com/nirholas/vscode-google-cloud/commits) [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen?style=flat)](https://github.com/nirholas/vscode-google-cloud/pulls) [![AI agent friendly](https://img.shields.io/badge/AI%20agents-AGENTS.md%20%2B%20llms.txt-6d5dfc?style=flat)](https://github.com/nirholas/vscode-google-cloud/blob/HEAD/AGENTS.md)
-<!-- /three.ws:badges -->
+GCP VS Code is a single bash script, `gcp-vscode.sh`, that creates and manages browser-based VS Code (code-server) virtual machines on Google Compute Engine. Each VM is a full environment with its own terminal, filesystem, Docker and dev tools, limited only by your Google Cloud quota and budget, not by a Codespaces plan.
 
+```bash
+git clone https://github.com/nirholas/vscode-google-cloud.git
+cd vscode-google-cloud
+./gcp-vscode.sh setup                  # installs gcloud if needed, signs you in
+./gcp-vscode.sh create my-vscode-1     # wait about 2 minutes for first boot
+./gcp-vscode.sh url my-vscode-1        # open this in a browser
+./gcp-vscode.sh password my-vscode-1
+```
 
-**Run as many browser-based VS Code instances as you want on Google Cloud, from one shell script.**
-
-`gcp-vscode.sh` wraps `gcloud compute` to create [code-server](https://github.com/coder/code-server) VMs on Compute Engine. Each one is a full VS Code environment with its own terminal, filesystem, Docker and dev tools, limited only by your Google Cloud quota and budget, not by a Codespaces plan.
+It wraps `gcloud compute` and uses [code-server](https://github.com/coder/code-server). No Google Cloud account yet? [Preview every command without one](#try-it-without-a-google-cloud-account).
 
 ![VS Code in Browser](https://raw.githubusercontent.com/coder/code-server/main/docs/assets/screenshot.png)
 
@@ -47,7 +51,7 @@ export GCP_PROJECT_ID=your-project-id
 ./gcp-vscode.sh url my-vscode-1
 ./gcp-vscode.sh password my-vscode-1
 
-# Open the URL in your browser, enter the password — done!
+# Open the URL in your browser and enter the password
 ```
 
 No Google Cloud account yet? [Preview every command without one](#try-it-without-a-google-cloud-account).
@@ -62,7 +66,8 @@ Each VM comes pre-installed with:
 - **Docker** + Docker Compose
 - **Python 3** + pip
 - **Git**, curl, wget, jq, build-essential
-- **100% root access** — install anything you want
+- **VS Code extensions** ms-python.python, esbenp.prettier-vscode and dbaeumer.vscode-eslint
+- **100% root access**: install anything you want
 
 ## Commands
 
@@ -159,7 +164,7 @@ Full list: `gcloud compute zones list`
 
 ### Daily workflow
 ```bash
-# Morning — start your VMs
+# Morning: start your VMs
 ./gcp-vscode.sh start frontend-app
 ./gcp-vscode.sh start backend-api
 
@@ -167,7 +172,7 @@ Full list: `gcloud compute zones list`
 ./gcp-vscode.sh url frontend-app
 ./gcp-vscode.sh url backend-api
 
-# Evening — stop to save money
+# Evening: stop to save money
 ./gcp-vscode.sh stop frontend-app
 ./gcp-vscode.sh stop backend-api
 ```
@@ -287,7 +292,7 @@ code-server is served over plain HTTP. Restrict `GCP_ALLOWED_CIDR` to your own a
 ## Troubleshooting
 
 **"serviceAccount not found" error**  
-Your project's default service account was deleted. The script uses `--no-service-account` to avoid this — make sure you have the latest version.
+Your project's default service account was deleted. The script uses `--no-service-account` to avoid this. Make sure you have the latest version.
 
 **Can't connect to the URL**  
 Wait 2-3 minutes after creation for code-server to install. Check VM status with `./gcp-vscode.sh list`.
@@ -309,6 +314,40 @@ Tests run the real script against a recording `gcloud` stub, so they need no Goo
 ./tests/gcp-vscode.test.sh   # or: make test
 make lint                    # shellcheck, if installed
 ```
+
+## FAQ
+
+### How do I run VS Code in the browser on Google Cloud?
+
+Run `./gcp-vscode.sh create my-vscode-1`. The script creates an Ubuntu 24.04 Compute Engine VM whose startup script installs code-server, then `./gcp-vscode.sh url my-vscode-1` prints the address (`http://VM_IP:8080`) and `./gcp-vscode.sh password my-vscode-1` prints the generated password.
+
+### How many VS Code instances can I run?
+
+As many VMs as your Compute Engine quota and budget allow. Each `create` makes an independent VM, and `list` shows them all. Request a quota increase in the Google Cloud console if you hit a limit.
+
+### How much does it cost?
+
+You pay Google Compute Engine prices for the VM and its disk. The README's pricing table lists `e2-standard-4` (the default) at about $0.13 per hour at us-central1 list prices at the time of writing. A stopped VM bills only for its disk, so run `./gcp-vscode.sh stop <name>` when you finish. Check current prices before you budget.
+
+### Is it secure? The URL is plain HTTP.
+
+By default port 8080 is open to `0.0.0.0/0` and code-server is served over plain HTTP, behind a random 20-character password. Set `GCP_ALLOWED_CIDR` to your own address (for example `203.0.113.4/32`) before `create`, and put HTTPS in front with the Caddy steps under [Advanced](#add-https-with-a-custom-domain). The password is stored root-only on the VM.
+
+### Can I try the script without a Google Cloud account?
+
+Yes. `./gcp-vscode.sh --dry-run create my-vscode-1` prints the `gcloud` commands without running them or needing gcloud, a login or billing. `./examples/dry-run-tour.sh` walks the whole lifecycle, and `./tests/gcp-vscode.test.sh` runs the script against a recording gcloud stub.
+
+### How is this different from GitHub Codespaces?
+
+You get any Compute Engine machine type, persistent disks, full root and Docker on the host, and you pay Google directly. In exchange you manage the VM yourself: there is no automatic idle shutdown, and you secure the port. See the comparison table at the top.
+
+### How do I resize, stop or delete a VM?
+
+`./gcp-vscode.sh resize <name> e2-standard-8`, `stop <name>` and `delete <name>` (which asks for confirmation). Zones are an optional last argument.
+
+### Which tools are on the VM?
+
+Node.js 24 (set `GCP_NODE_MAJOR` for another line), Bun, Docker with Compose, Python 3 with pip, git, curl, wget, jq and build-essential. `./gcp-vscode.sh startup-script` prints exactly what runs on first boot.
 
 ## License
 

@@ -33,4 +33,4 @@ step "8. Delete it for good" delete my-vscode-1 europe-west2-a
 
 echo
 echo "=== What each VM runs on first boot (first 12 lines)"
-bash "$ROOT/gcp-vscode.sh" startup-script | head -n 12
+bash "$ROOT/gcp-vscode.sh" startup-script | sed -n '1,12p'
